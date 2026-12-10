@@ -1,0 +1,80 @@
+{
+  "recipes": [
+    {
+      "id": "rec-1",
+      "title": "Huevos revueltos con tomate",
+      "ingredients": [
+        "huevo",
+        "tomate",
+        "sal"
+      ],
+      "steps": [
+        "Pica el tomate en cubos pequeños.",
+        "Bate los huevos con una pizca de sal.",
+        "Sofríe el tomate, agrega los huevos y revuelve hasta cuajar."
+      ],
+      "image_path": ""
+    },
+    {
+      "id": "rec-2",
+      "title": "Ensalada fresca de aguacate y cebolla",
+      "ingredients": [
+        "aguacate",
+        "cebolla",
+        "limon",
+        "sal"
+      ],
+      "steps": [
+        "Corta el aguacate en cubos y la cebolla en juliana fina.",
+        "Mezcla con jugo de limón y sal al gusto."
+      ],
+      "image_path": ""
+    },
+    {
+      "id": "rec-3",
+      "title": "Ajo y aceite de oliva con pasta",
+      "ingredients": [
+        "pasta",
+        "ajo",
+        "aceite de oliva",
+        "sal"
+      ],
+      "steps": [
+        "Hierve la pasta en agua con sal hasta que esté al dente.",
+        "Dora el ajo laminado en aceite de oliva y mezcla con la pasta."
+      ],
+      "image_path": ""
+    },
+    {
+      "id": "rec-4",
+      "title": "Pollo salteado con ajo y pimenton",
+      "ingredients": [
+        "pollo",
+        "ajo",
+        "pimenton",
+        "cebolla",
+        "sal"
+      ],
+      "steps": [
+        "Corta el pollo en tiras y sazona con sal.",
+        "Saltea cebolla, ajo y pimentón; incorpora el pollo hasta dorar."
+      ],
+      "image_path": ""
+    },
+    {
+      "id": "rec-5",
+      "title": "Arroz con huevo y platano",
+      "ingredients": [
+        "arroz",
+        "huevo",
+        "platano",
+        "aceite"
+      ],
+      "steps": [
+        "Prepara el arroz cocido y fríe el plátano en rodajas.",
+        "Fríe el huevo y sirve junto al arroz y el plátano."
+      ],
+      "image_path": ""
+    }
+  ]
+}
