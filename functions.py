@@ -15,6 +15,7 @@ DATA_DIR = BASE_DIR / "data"
 USERS_FILE = DATA_DIR / "users.json"
 RECIPES_FILE = DATA_DIR / "recipes.json"
 SUGGESTIONS_FILE = DATA_DIR / "suggestions.json"
+SESSION_FILE = DATA_DIR / "session.json"
 SUGGESTIONS_IMAGES_DIR = DATA_DIR / "images" / "suggestions"
 
 DEFAULT_ADMIN_HASH = hashlib.sha256("admin123".encode("utf-8")).hexdigest()
@@ -136,6 +137,130 @@ def authenticate_user(identifier: str, password: str, expected_role: str) -> tup
     return True, "", matched
 
 
+def ensure_session_file() -> Path:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not SESSION_FILE.exists():
+        SESSION_FILE.write_text(
+            json.dumps({"keep_session": False, "username": None}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    return SESSION_FILE
+
+
+def load_session_config() -> dict:
+    path = ensure_session_file()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "keep_session": bool(data.get("keep_session", False)),
+            "username": data.get("username"),
+        }
+    except (json.JSONDecodeError, OSError):
+        return {"keep_session": False, "username": None}
+
+
+def save_session_config(keep_session: bool, username: Optional[str]) -> None:
+    path = ensure_session_file()
+    payload = {
+        "keep_session": bool(keep_session),
+        "username": username if keep_session else None,
+    }
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def get_persisted_user() -> Optional[User]:
+    """Devuelve el usuario si 'Mantener la sesión iniciada' está activo."""
+    cfg = load_session_config()
+    if not cfg["keep_session"] or not cfg["username"]:
+        return None
+    target_name = str(cfg["username"]).strip().lower()
+    return next((u for u in load_users() if u.username.lower() == target_name), None)
+
+
+def update_user_username(current_username: str, new_username: str) -> tuple[bool, str, Optional[User]]:
+    """Cambia el usuario si no existe otro usuario con ese nombre."""
+    clean_new = new_username.strip()
+    if not clean_new:
+        return False, t.MSG_EMPTY_FIELDS, None
+
+    users = load_users()
+    current_user = next((u for u in users if u.username == current_username), None)
+    if not current_user:
+        return False, t.MSG_INVALID_CREDENTIALS, None
+
+    # Busca si ya existe otro usuario con ese nombre
+    already_taken = any(
+        u.username.lower() == clean_new.lower() and u.username.lower() != current_user.username.lower()
+        for u in users
+    )
+    if already_taken:
+        return False, t.MSG_USERNAME_TAKEN, None
+
+    old_name = current_user.username
+    current_user.username = clean_new
+    save_users(users)
+
+    cfg = load_session_config()
+    if cfg["keep_session"] and cfg["username"] and str(cfg["username"]).lower() == old_name.lower():
+        save_session_config(True, current_user.username)
+
+    return True, t.MSG_USERNAME_UPDATED, current_user
+
+
+def update_user_email(current_username: str, new_email: str) -> tuple[bool, str, Optional[User]]:
+    """Cambia el correo electrónico vinculado a la cuenta."""
+    clean_email = new_email.strip().lower()
+    if not clean_email:
+        return False, t.MSG_EMPTY_FIELDS, None
+    if not is_valid_email(clean_email):
+        return False, t.MSG_INVALID_EMAIL, None
+
+    users = load_users()
+    current_user = next((u for u in users if u.username == current_username), None)
+    if not current_user:
+        return False, t.MSG_INVALID_CREDENTIALS, None
+
+    email_taken = any(
+        u.email.lower() == clean_email and u.username.lower() != current_user.username.lower()
+        for u in users
+    )
+    if email_taken:
+        return False, t.MSG_USER_EXISTS, None
+
+    current_user.email = clean_email
+    save_users(users)
+    return True, t.MSG_EMAIL_UPDATED, current_user
+
+
+def update_user_password(
+    current_username: str,
+    current_password: str,
+    new_password: str,
+    confirm_new_password: str,
+) -> tuple[bool, str]:
+    """Valida la contraseña actual y actualiza el hash de contraseña."""
+    if not current_password or not new_password or not confirm_new_password:
+        return False, t.MSG_EMPTY_FIELDS
+
+    if len(new_password) < 6:
+        return False, t.MSG_SHORT_PASSWORD
+
+    if new_password != confirm_new_password:
+        return False, t.MSG_PASSWORD_MISMATCH
+
+    users = load_users()
+    current_user = next((u for u in users if u.username == current_username), None)
+    if not current_user:
+        return False, t.MSG_INVALID_CREDENTIALS
+
+    if current_user.password_hash != hash_password(current_password):
+        return False, t.MSG_WRONG_CURRENT_PASSWORD
+
+    current_user.password_hash = hash_password(new_password)
+    save_users(users)
+    return True, t.MSG_PASSWORD_UPDATED
+
+
 def ensure_recipes_file() -> Path:
     """Crea data/recipes.json con recetas base si aún no existe."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -237,14 +362,12 @@ def get_recipe_recommendations(raw_ingredients: list[str]) -> tuple[list[Recipe]
         if not rec_set:
             continue
 
-        # Solo posean los ingredientes indicados por el cliente
         if rec_set.issubset(user_set):
             exact_matches.append(rec)
         else:
             overlap = len(rec_set.intersection(user_set))
             if overlap > 0:
                 missing = [ing for ing in rec.ingredients if ing not in user_set]
-                # Prioriza mayor coincidencia y menor cantidad de ingredientes faltantes
                 extra_candidates.append((-overlap, len(missing), rec, missing))
 
     extra_candidates.sort(key=lambda item: (item[0], item[1], item[2].title.lower()))
@@ -313,7 +436,6 @@ def submit_meal_suggestion(
     """Valida y guarda una comida sugerida en data/suggestions.json."""
     clean_title = title.strip()
     normalized_ings = [normalize_ingredient(i) for i in ingredients if normalize_ingredient(i)]
-    # Elimina duplicados preservando orden
     normalized_ings = list(dict.fromkeys(normalized_ings))
     steps = [line.strip() for line in steps_raw.splitlines() if line.strip()]
 
