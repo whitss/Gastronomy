@@ -272,7 +272,10 @@ class RecipeCard(BoxLayout):
             valign="middle",
             size_hint_y=None,
             height=30,
+            background_color=(0.88, 0.80, 0.69, 1),
+            color=(0.14, 0.11, 0.09, 1),
         )
+        
         self.title_btn.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - 12, None)))
         self.title_btn.bind(on_press=lambda _: self.on_select_recipe(self.recipe))
 

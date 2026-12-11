@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Optional
 from kivy.app import App
+from kivy.lang import Builder
 from kivy.uix.screenmanager import ScreenManager
 
 from classes import (
@@ -38,10 +39,9 @@ import texts as t
 class GastronomyApp(App):
     def build(self):
         self.title = t.APP_TITLE
-        ensure_users_file()
-        ensure_recipes_file()
-        ensure_suggestions_file()
-        ensure_session_file()
+        style_path = Path(__file__).resolve().parent / "style.kv"
+        if style_path.is_file():
+            Builder.load_file(str(style_path))
 
         self.current_user: Optional[User] = None
         self.sm = ScreenManager()
